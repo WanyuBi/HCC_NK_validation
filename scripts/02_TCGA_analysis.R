@@ -100,6 +100,19 @@ saveRDS(expr_symbol, "data_clean/TCGA_expression_5gene_source.rds")
 print(flow_tcga)
 print(table(tcga_clin$OS_status))
 
+# 统计死亡、删失数量
+event_tab <- table(tcga_clin$OS_status, useNA = "ifany")
+event_tab
+
+# 更美观的汇总表
+event_summary <- tibble(
+  Status = c("死亡(事件)", "存活/删失"),
+  n = as.integer(event_tab),
+  Percent = scales::percent(as.integer(event_tab)/sum(event_tab), accuracy = 0.1)
+)
+print(event_summary)
+write.csv(event_summary, "results/TCGA_OS_event_summary.csv", row.names = FALSE)
+
 #Part 3: 计算TCGA风险评分
 # 使用论文固定公式
 expr5_tcga <- t(as.matrix(expr_symbol[names(paper_coef), , drop = FALSE]))
@@ -109,6 +122,7 @@ tcga_model <- cbind(tcga_clin, as.data.frame(expr5_tcga, check.names = FALSE))
 tcga_model$risk_score <- as.numeric(expr5_tcga %*% paper_coef)
 
 stopifnot(!anyNA(tcga_model$risk_score))
+range(tcga_model$risk_score)
 summary(tcga_model$risk_score)
 write.csv(tcga_model, "data_clean/TCGA_model_data.csv", row.names = FALSE)
 # 连续风险值cox
@@ -116,6 +130,8 @@ cox_tcga <- coxph(Surv(OS_days, OS_status) ~ risk_score, data = tcga_model)
 cox_tcga_table <- broom::tidy(cox_tcga, exponentiate = TRUE, conf.int = TRUE)
 write.csv(cox_tcga_table, "results/TCGA_continuous_risk_cox.csv", row.names = FALSE)
 print(cox_tcga_table)
+
+
 # 建立三种截点
 cut_paper <- paper_cutoff
 cut_median <- median(tcga_model$risk_score, na.rm = TRUE)
@@ -151,9 +167,21 @@ print(cutoffs_tcga)
 write.csv(cutoffs_tcga, "results/TCGA_cutoffs_and_counts.csv", row.names = FALSE)
 write.csv(tcga_model, "data_clean/TCGA_model_data_with_groups.csv", row.names = FALSE)
 
-table(tcga_model$group_paper, useNA = "ifany")
-table(tcga_model$group_median, useNA = "ifany")
-table(tcga_model$group_optimal, useNA = "ifany")
+
+# 高低风险组 log-rank p 值 ------------------------------------------------------
+# paper cutoff分组
+#sd_paper <- survdiff(Surv(OS_days, OS_status) ~ group_paper, data = tcga_model)
+#sd_paper
+
+# median分组
+sd_median <- survdiff(Surv(OS_days, OS_status) ~ group_median, data = tcga_model)
+sd_median
+
+# optimal cutoff分组
+sd_optimal <- survdiff(Surv(OS_days, OS_status) ~ group_optimal, data = tcga_model)
+sd_optimal
+
+
 #绘制TCGA 三种曲线 【error】
 plot_km <- function(data, group_col, title, file) {
   required_cols <- c("OS_days","OS_status", group_col)
@@ -185,9 +213,61 @@ plot_km <- function(data, group_col, title, file) {
 
 
 
-plot_km(tcga_model, "group_paper", "TCGA: paper cutoff", "figures/Fig3A_TCGA_KM_paper.pdf")
-plot_km(tcga_model, "group_median", "TCGA: median cutoff", "figures/Fig3B_TCGA_KM_median.pdf")
-plot_km(tcga_model, "group_optimal", "TCGA: optimal cutoff", "figures/Fig3C_TCGA_KM_optimal.pdf")
+plot_km(tcga_model, "group_paper", "TCGA: paper cutoff", "figures/Fig3A_TCGA_KM_paper.pdf"){
+  # 1. 打开 PDF 设备（关键：加上 onefile = FALSE）
+  pdf(filename, width = 6, height = 5, onefile = FALSE)
+  
+  # 2. 生成图表对象（这里假设你原来的代码是用 ggsurvplot 生成的）
+  plot_object <- ggsurvplot(
+    model, 
+    data = ..., # 你的数据
+    # ... 其他参数 ...
+  )
+  
+  # 3. 显式打印图表对象（关键：加上 newpage = FALSE）
+  print(plot_object, newpage = FALSE)
+  
+  # 4. 关闭 PDF 设备
+  dev.off()
+}
+plot_km(tcga_model, "group_median", "TCGA: median cutoff", "figures/Fig3B_TCGA_KM_median.pdf"){
+  # 1. 打开 PDF 设备（关键：加上 onefile = FALSE）
+  pdf(filename, width = 6, height = 5, onefile = FALSE)
+  
+  # 2. 生成图表对象（这里假设你原来的代码是用 ggsurvplot 生成的）
+  plot_object <- ggsurvplot(
+    model, 
+    data = ..., # 你的数据
+    # ... 其他参数 ...
+  )
+  
+  # 3. 显式打印图表对象（关键：加上 newpage = FALSE）
+  print(plot_object, newpage = FALSE)
+  
+  # 4. 关闭 PDF 设备
+  dev.off()
+}
+plot_km(tcga_model, "group_optimal", "TCGA: optimal cutoff", "figures/Fig3C_TCGA_KM_optimal.pdf"){
+  # 1. 打开 PDF 设备（关键：加上 onefile = FALSE）
+  pdf(filename, width = 6, height = 5, onefile = FALSE)
+  
+  # 2. 生成图表对象（这里假设你原来的代码是用 ggsurvplot 生成的）
+  plot_object <- ggsurvplot(
+    model, 
+    data = ..., # 你的数据
+    # ... 其他参数 ...
+  )
+  
+  # 3. 显式打印图表对象（关键：加上 newpage = FALSE）
+  print(plot_object, newpage = FALSE)
+  
+  # 4. 关闭 PDF 设备
+  dev.off()
+}
+
+
+
+
 
 #计算TCGA 1/3/5 年timeROC
 roc_tcga <- timeROC(

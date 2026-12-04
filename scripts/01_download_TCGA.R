@@ -32,3 +32,5 @@ cat("表达对象：", class(tcga_se), "\n")
 cat("维度：", dim(tcga_se), "\n")
 print(assayNames(tcga_se))
 cat("临床行列：", dim(tcga_clin_raw), "\n")
+
+View(tcga_clin_raw)
