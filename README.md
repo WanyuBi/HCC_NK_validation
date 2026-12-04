@@ -34,6 +34,12 @@ R 4.6 · `survival` · `survminer` · `timeROC` · `TCGAbiolinks` · `GEOquery` 
 ```r
 # 1. install.packages(c("survival","survminer","timeROC","TCGAbiolinks","GEOquery","limma","tidyverse","broom"))
 # 2. run scripts in order (data download is handled by TCGAbiolinks / GEOquery):
+source("R/00_config.R")             # coefficients + make_group()
+source("R/01_tcga_clean.R")         # TCGA-LIHC download + harmonization
+source("R/02_tcga_model.R")         # risk score, Cox, KM, timeROC
+source("R/03_gse_external.R")       # GSE14520 external validation
+source("R/04_geo_validation.R")     # GEO harmonization
+source("R/05_sensitivity_compare.R")# GEO risk score, Cox, KM, timeROC
 ```
 
 ## Data
